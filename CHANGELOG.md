@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- **Import:** unticking variables in the import list could be undone silently when the window regained focus, so they were imported anyway. The selection now stays as you left it.
+- **Import:** on macOS and Linux, a multi-line value can't go into a startup file; such rows are now marked and left out (or imported as Temporary) instead of failing the whole import.
+- **Odd names:** Windows allows names like `MY-VAR`. They can now be edited, renamed to a proper name, and deleted together with other variables; VARden still never creates one.
+- **Keychain:** profile secrets are read from the system password store once per run instead of on every refresh, so macOS asks for keychain access at most once.
+- **Uninstall:** ticking *Delete the application data* also removes the profile secrets VARden kept in Windows Credential Manager.
+- Dependencies updated, including Tauri 2.13 and notify 9.
+
 ## 0.1.1 (2026-10-29)
 
 Security and reliability fixes. Updating is recommended.

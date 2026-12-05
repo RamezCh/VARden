@@ -111,8 +111,9 @@ impl PersistentStore for ShellFileStore {
         backups: &BackupStore,
     ) -> Result<Option<BackupOutcome>> {
         for (key, value) in changes {
-            validate_key(key)?;
+            // Removing a name that can't be in the block is simply a no-op.
             let Some(value) = value else { continue };
+            validate_key(key)?;
             validate_value(key, value)?;
             if self.syntax != Syntax::Nushell && value.contains(['\n', '\r']) {
                 return Err(Error::InvalidValue {

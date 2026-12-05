@@ -152,7 +152,7 @@ impl EnvManager {
             default_stores(),
         )
         .with_dirs(paths::sync_dir(), paths::hooks_dir())
-        .with_vault(Arc::new(OsKeychain));
+        .with_vault(Arc::new(OsKeychain::default()));
         manager.restore_saved_startup_files();
         manager.secure_profile_secrets();
         manager
@@ -318,7 +318,11 @@ impl EnvManager {
 
     /// Create or update a variable. Returns the backups taken or reused.
     pub fn set(&self, key: &str, value: &str, scope: Scope) -> Result<Vec<BackupOutcome>> {
-        validate_key(key)?;
+        // Windows allows names like `MY-VAR`. VARden never creates one, but
+        // it lets you change the value of one that is already there.
+        if validate_key(key).is_err() && !(scope == Scope::User && self.has_user_name(key)?) {
+            validate_key(key)?;
+        }
         validate_value(key, value)?;
         let _guard = self.begin_write();
         match scope {
@@ -337,6 +341,14 @@ impl EnvManager {
                 Ok(taken)
             }
         }
+    }
+
+    /// Whether a saved (user) variable with exactly this name exists.
+    fn has_user_name(&self, key: &str) -> Result<bool> {
+        Ok(self
+            .persistent()?
+            .iter()
+            .any(|v| v.key == key || (self.ci && v.key.eq_ignore_ascii_case(key))))
     }
 
     /// Create or update several variables at once with a single backup per
@@ -373,9 +385,11 @@ impl EnvManager {
         scope: Scope,
         reason: &str,
     ) -> Result<Vec<BackupOutcome>> {
+        // New values need a proper name. Removing doesn't: Windows allows
+        // names like `MY-VAR`, and deleting or renaming one must still work.
         for (key, value) in changes {
-            validate_key(key)?;
             if let Some(value) = value {
+                validate_key(key)?;
                 validate_value(key, value)?;
             }
         }
@@ -956,6 +970,22 @@ mod tests {
         assert_eq!(taken[0].reason, "Before removing 2 variables");
         let keys: Vec<String> = m.list(&[]).unwrap().into_iter().map(|r| r.key).collect();
         assert_eq!(keys, ["B"]);
+    }
+
+    #[test]
+    fn odd_names_can_be_removed_but_never_created() {
+        let (_dir, m) = setup();
+        m.set("KEEP", "1", Scope::User).unwrap();
+        // Windows allows names like MY-VAR. Removing one alongside others
+        // must not fail the whole batch.
+        m.remove_many(&["MY-VAR".into(), "KEEP".into()], Scope::User)
+            .unwrap();
+        assert!(m.list(&[]).unwrap().is_empty());
+        assert!(m.set("MY-VAR", "1", Scope::User).is_err());
+        assert!(
+            m.set_many(&[("MY-VAR".into(), "1".into())], Scope::User)
+                .is_err()
+        );
     }
 
     #[test]

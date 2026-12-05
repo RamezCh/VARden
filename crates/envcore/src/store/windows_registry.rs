@@ -140,13 +140,18 @@ impl PersistentStore for RegistryStore {
         reason: &str,
         backups: &BackupStore,
     ) -> Result<Option<BackupOutcome>> {
+        let current = self.list()?;
+        // A new name must be a proper one. An existing name may be kept even
+        // if it isn't (Windows allows `MY-VAR`), so it can be edited, renamed
+        // or deleted.
         for (key, value) in changes {
-            validate_key(key)?;
             if let Some(value) = value {
+                if Self::find(&current, key).is_none() {
+                    validate_key(key)?;
+                }
                 validate_value(key, value)?;
             }
         }
-        let current = self.list()?;
 
         // (name, Some(value) to write | None to delete, kind)
         let mut writes: Vec<(String, Option<&str>, ValueKind)> = Vec::new();

@@ -8,7 +8,12 @@
 !macro NSIS_HOOK_PREUNINSTALL
   ${If} $UpdateMode <> 1
     DetailPrint "Removing VARden's terminal sync from shell profiles..."
-    nsExec::ExecToLog '"$INSTDIR\${MAINBINARYNAME}.exe" --uninstall-cleanup'
+    ${If} $DeleteAppDataCheckboxState = 1
+      ; Also remove profile secrets from Windows Credential Manager.
+      nsExec::ExecToLog '"$INSTDIR\${MAINBINARYNAME}.exe" --uninstall-cleanup --forget-secrets'
+    ${Else}
+      nsExec::ExecToLog '"$INSTDIR\${MAINBINARYNAME}.exe" --uninstall-cleanup'
+    ${EndIf}
     Pop $0
   ${EndIf}
 !macroend

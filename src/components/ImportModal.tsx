@@ -18,6 +18,9 @@ interface Props {
   source: ImportSource | null;
   vars: EnvVar[];
   caseInsensitive: boolean;
+  /** Whether saved (user) variables can hold line breaks. Shell startup
+   *  files other than Nushell's can't. */
+  multilineUser?: boolean;
   busy: boolean;
   onChooseFile: () => void;
   onClose: () => void;
@@ -27,7 +30,16 @@ interface Props {
 type Change = "new" | "replace" | "same";
 const CHANGE_LABEL: Record<Change, string> = { new: "New", replace: "Replaces current value", same: "Unchanged" };
 
-export function ImportModal({ source, vars, caseInsensitive, busy, onChooseFile, onClose, onImport }: Props) {
+export function ImportModal({
+  source,
+  vars,
+  caseInsensitive,
+  multilineUser = true,
+  busy,
+  onChooseFile,
+  onClose,
+  onImport,
+}: Props) {
   const [scope, setScope] = useState<Scope>("user");
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
   const [revealed, setRevealed] = useState<ReadonlySet<string>>(new Set());
@@ -38,16 +50,22 @@ export function ImportModal({ source, vars, caseInsensitive, busy, onChooseFile,
     return source.parsed.entries.map((e) => {
       const existing = vars.find((v) => v.scope === scope && same(v.key, e.key));
       const change: Change = !existing ? "new" : existing.value === e.value ? "same" : "replace";
-      return { ...e, change, sensitive: existing?.sensitive || looksSensitive(e.key) };
+      const blocked = scope === "user" && !multilineUser && /[\r\n]/.test(e.value);
+      return { ...e, change, blocked, sensitive: existing?.sensitive || looksSensitive(e.key) };
     });
-  }, [source, vars, scope, caseInsensitive]);
+  }, [source, vars, scope, caseInsensitive, multilineUser]);
+  const usable = rows.filter((r) => !r.blocked);
 
-  // Pre-select everything that would actually change something.
+  // Pre-select everything that would actually change something, when a file
+  // is chosen or the scope switches. Not when the variable list refreshes in
+  // the background (the window regaining focus does that), which would
+  // quietly undo the boxes you unticked.
   useEffect(() => {
-    setPicked(new Set(rows.filter((r) => r.change !== "same").map((r) => r.key)));
-  }, [rows]);
+    setPicked(new Set(usable.filter((r) => r.change !== "same").map((r) => r.key)));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [source, scope]);
 
-  const chosen = rows.filter((r) => picked.has(r.key));
+  const chosen = usable.filter((r) => picked.has(r.key));
   const toggle = (key: string) =>
     setPicked((p) => {
       const n = new Set(p);
@@ -125,9 +143,9 @@ export function ImportModal({ source, vars, caseInsensitive, busy, onChooseFile,
             <button
               type="button"
               className="ml-auto text-muted underline-offset-4 hover:text-fg hover:underline"
-              onClick={() => setPicked(new Set(picked.size === rows.length ? [] : rows.map((r) => r.key)))}
+              onClick={() => setPicked(new Set(chosen.length === usable.length ? [] : usable.map((r) => r.key)))}
             >
-              {picked.size === rows.length ? "Select none" : "Select all"}
+              {chosen.length === usable.length ? "Select none" : "Select all"}
             </button>
           </div>
 
@@ -140,7 +158,8 @@ export function ImportModal({ source, vars, caseInsensitive, busy, onChooseFile,
                   <input
                     type="checkbox"
                     aria-label={`Import ${r.key}`}
-                    checked={picked.has(r.key)}
+                    checked={!r.blocked && picked.has(r.key)}
+                    disabled={r.blocked}
                     onChange={() => toggle(r.key)}
                     className="h-4 w-4 accent-[var(--color-process)]"
                   />
@@ -160,10 +179,17 @@ export function ImportModal({ source, vars, caseInsensitive, busy, onChooseFile,
                   />
                   <span
                     className={`justify-self-end text-xs ${
-                      r.change === "replace" ? "text-persistent" : r.change === "new" ? "text-synced" : "text-faint"
+                      r.blocked
+                        ? "text-faint"
+                        : r.change === "replace"
+                          ? "text-persistent"
+                          : r.change === "new"
+                            ? "text-synced"
+                            : "text-faint"
                     }`}
+                    title={r.blocked ? "Startup files can't hold line breaks. Import it as Temporary instead." : undefined}
                   >
-                    {CHANGE_LABEL[r.change]}
+                    {r.blocked ? "Multi-line: Temporary only" : CHANGE_LABEL[r.change]}
                   </span>
                 </li>
               ))}

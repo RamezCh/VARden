@@ -13,7 +13,7 @@ chrono.workspace = true
 dirs.workspace = true
 which = "8"
 log = "0.4"
-notify = "8"
+notify = "9"
 regex = "1"
 keyring = "4"
 

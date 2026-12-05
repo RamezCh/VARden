@@ -281,6 +281,9 @@ export default function App() {
           source={importing === "picking" ? null : importing}
           vars={env.vars}
           caseInsensitive={env.platform?.os === "windows"}
+          multilineUser={
+            env.platform?.stores.every((st) => st.type === "registry" || st.syntax === "nushell") ?? true
+          }
           busy={env.busy}
           onChooseFile={() => void chooseEnvFile()}
           onClose={() => setImporting(null)}

@@ -219,6 +219,17 @@ impl EnvManager {
         }
     }
 
+    /// Remove every profile secret from the system password store (used
+    /// when uninstalling with "delete the application data" ticked, so no
+    /// keys are left behind in Credential Manager). Returns how many.
+    pub fn forget_profile_secrets(&self) -> usize {
+        let vaulted = self.read_profiles_file().vaulted;
+        for acct in &vaulted {
+            self.vault.delete(acct);
+        }
+        vaulted.len()
+    }
+
     /// Where secret profile values are kept, for Settings.
     pub fn secret_storage(&self) -> &'static str {
         self.vault.describe()
@@ -486,6 +497,19 @@ mod tests {
 
         // Entries that are no longer used are removed from the vault.
         m.delete_profile(&id).unwrap();
+        assert!(lock(&vault.entries).is_empty());
+    }
+
+    #[test]
+    fn uninstalling_can_clear_the_vault() {
+        let (_dir, m, vault) = setup_vault(None);
+        m.save_profile(Profile {
+            id: String::new(),
+            name: "P".into(),
+            vars: vec![entry("A_TOKEN", "t-1"), entry("B_SECRET", "s-2")],
+        })
+        .unwrap();
+        assert_eq!(m.forget_profile_secrets(), 2);
         assert!(lock(&vault.entries).is_empty());
     }
 

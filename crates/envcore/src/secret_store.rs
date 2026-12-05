@@ -45,12 +45,26 @@ impl SecretVault for NoVault {
 }
 
 /// The system password store, through the `keyring` crate.
-pub struct OsKeychain;
+///
+/// Values are remembered in memory once read or written, so the store is
+/// asked once per entry while the app runs, not on every refresh. That
+/// matters on macOS, where an app that isn't signed with a stable identity
+/// can be asked for permission each time it reads the keychain.
+#[derive(Default)]
+pub struct OsKeychain {
+    cache: Mutex<BTreeMap<String, Option<String>>>,
+}
 
 impl SecretVault for OsKeychain {
     fn set(&self, account: &str, value: &str) -> bool {
+        if crate::manager::lock(&self.cache).get(account) == Some(&Some(value.to_string())) {
+            return true; // already stored exactly like this
+        }
         match keyring::Entry::new(SERVICE, account).and_then(|e| e.set_password(value)) {
-            Ok(()) => true,
+            Ok(()) => {
+                crate::manager::lock(&self.cache).insert(account.into(), Some(value.into()));
+                true
+            }
             Err(e) => {
                 log::warn!("Couldn't save a profile secret to the system password store: {e}");
                 false
@@ -59,17 +73,24 @@ impl SecretVault for OsKeychain {
     }
 
     fn get(&self, account: &str) -> Option<String> {
-        match keyring::Entry::new(SERVICE, account).and_then(|e| e.get_password()) {
+        if let Some(cached) = crate::manager::lock(&self.cache).get(account) {
+            return cached.clone();
+        }
+        let value = match keyring::Entry::new(SERVICE, account).and_then(|e| e.get_password()) {
             Ok(v) => Some(v),
             Err(keyring::Error::NoEntry) => None,
             Err(e) => {
+                // Not remembered: the store may just be locked for now.
                 log::warn!("Couldn't read a profile secret from the system password store: {e}");
-                None
+                return None;
             }
-        }
+        };
+        crate::manager::lock(&self.cache).insert(account.into(), value.clone());
+        value
     }
 
     fn delete(&self, account: &str) {
+        crate::manager::lock(&self.cache).remove(account);
         match keyring::Entry::new(SERVICE, account).and_then(|e| e.delete_credential()) {
             Ok(()) | Err(keyring::Error::NoEntry) => {}
             Err(e) => {

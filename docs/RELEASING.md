@@ -87,7 +87,7 @@ Linux packages aren't code-signed by convention. The AppImage update files are s
 
 - Removes the terminal-sync lines VARden added to shell profiles (each profile is backed up first), so no shell keeps loading a hook that's gone.
 - Removes the "Start with Windows" entry.
-- If you tick **Delete the application data**, it also removes `%LOCALAPPDATA%\VARden` (backups, sync files, logs).
+- If you tick **Delete the application data**, it also removes `%LOCALAPPDATA%\VARden` (backups, sync files, logs) and the profile secrets VARden kept in Windows Credential Manager.
 - Your variables are never removed. They belong to your account, not to the app.
 
-On macOS and Linux there's no uninstaller to hook into. Remove terminal sync on the **Shells** page first, or run `varden --uninstall-cleanup`, then delete the app.
+On macOS and Linux there's no uninstaller to hook into. Remove terminal sync on the **Shells** page first, or run `varden --uninstall-cleanup` (add `--forget-secrets` to also remove profile secrets from the keychain or keyring), then delete the app.

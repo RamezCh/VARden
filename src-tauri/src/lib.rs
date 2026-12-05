@@ -16,6 +16,9 @@ use tauri_plugin_window_state::StateFlags;
 const MINIMIZED_ARG: &str = "--minimized";
 /// Run by the Windows uninstaller before it removes the app.
 const CLEANUP_ARG: &str = "--uninstall-cleanup";
+/// Added when "Delete the application data" is ticked: also remove profile
+/// secrets from Credential Manager, which lives outside the app folder.
+const FORGET_SECRETS_ARG: &str = "--forget-secrets";
 
 /// Event the frontend listens to; it refreshes the dashboard.
 const ENV_CHANGED: &str = "environment-changed";
@@ -130,9 +133,14 @@ fn ask_what_close_does(window: &tauri::Window) {
 
 /// Undo what VARden added outside its own folder, so uninstalling leaves
 /// nothing behind: the terminal-sync lines in shell profiles (each backed up
-/// first). Variables themselves stay; they belong to the user, not the app.
-fn uninstall_cleanup() {
+/// first), and, if asked, profile secrets in the password store. Variables
+/// themselves stay; they belong to the user, not the app.
+fn uninstall_cleanup(forget_secrets: bool) {
     let manager = EnvManager::new(paths::backups_dir());
+    if forget_secrets {
+        let n = manager.forget_profile_secrets();
+        println!("Removed {n} profile secrets from the system password store");
+    }
     let (removed, failed) = manager.uninstall_all_hooks();
     for p in removed {
         println!("Removed terminal sync from {}", p.display());
@@ -146,7 +154,7 @@ pub fn run() {
     // Handled before anything else (including the single-instance check,
     // which would hand the request to a running window and exit).
     if std::env::args().any(|a| a == CLEANUP_ARG) {
-        uninstall_cleanup();
+        uninstall_cleanup(std::env::args().any(|a| a == FORGET_SECRETS_ARG));
         return;
     }
     let start_minimized = std::env::args().any(|a| a == MINIMIZED_ARG);
