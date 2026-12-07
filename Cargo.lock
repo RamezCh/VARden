@@ -1059,7 +1059,7 @@ dependencies = [
  "tempfile",
  "thiserror 2.0.21",
  "which",
- "windows-sys 0.61.2",
+ "windows-sys 0.101.0",
  "winreg",
 ]
 
