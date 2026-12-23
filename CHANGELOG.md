@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Dependencies updated, including Tauri 2.13.1 and serde_json 1.0.157 (fixes RUSTSEC-2026-0649 and RUSTSEC-2026-0650).
+
 ## 0.1.2 (2026-12-05)
 
 - **Import:** unticking variables in the import list could be undone silently when the window regained focus, so they were imported anyway. The selection now stays as you left it.
