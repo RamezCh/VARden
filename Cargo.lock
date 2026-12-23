@@ -1024,7 +1024,7 @@ dependencies = [
 
 [[package]]
 name = "envcore"
-version = "0.1.2"
+version = "0.1.3"
 dependencies = [
  "chrono",
  "dirs 7.0.0",
@@ -4818,7 +4818,7 @@ dependencies = [
 
 [[package]]
 name = "varden"
-version = "0.1.2"
+version = "0.1.3"
 dependencies = [
  "arboard",
  "dirs 7.0.0",

@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.3 (2026-12-23)
 
 - Dependencies updated, including Tauri 2.13.1 and serde_json 1.0.157 (fixes RUSTSEC-2026-0649 and RUSTSEC-2026-0650).
 
