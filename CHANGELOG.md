@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Linux: zbus 5.19.1, which fixes RUSTSEC-2026-0724 (another program on the same computer could cut VARden off from the desktop message bus).
+- Other small dependency updates.
+
 ## 0.1.3 (2026-12-23)
 
 - Dependencies updated, including Tauri 2.13.1 and serde_json 1.0.157 (fixes RUSTSEC-2026-0649 and RUSTSEC-2026-0650).
